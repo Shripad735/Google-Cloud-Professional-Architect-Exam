@@ -1,0 +1,34 @@
+# --- Proprietary / confidential / private material: never publish ---
+*GETCERT*
+*GETCERT*/
+*Proprietary*
+*Confidential*
+*_CONFIDENTIAL_*
+GCP-PCA-Study-Plan-2026.pdf
+*Study-Plan*
+*.private.*
+*.local.*
+
+# --- OS and editor cruft ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+*.bak
+
+# --- Local tooling, scratch files and caches (not part of the study material) ---
+_pdftmp/
+_pylib/
+.pdftmp/
+.pdftools/
+.pylib/
+.wtest/
+_test/
+__pycache__/
+*.pyc
+node_modules/
+.env
+.env.*

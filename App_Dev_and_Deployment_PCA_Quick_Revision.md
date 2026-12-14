@@ -1,0 +1,168 @@
+# App Dev & Deployment — GCP Professional Cloud Architect — Quick Revision
+
+## Cloud Run
+
+- Fully managed serverless platform for containers — no cluster to manage
+- Deploy any OCI container image, or source code via buildpacks
+- **Services:** HTTP/gRPC/WebSocket, request- and event-driven, stable `*.run.app` endpoint
+- **Jobs:** run-to-completion tasks; array jobs run independent tasks in parallel
+- **Worker pools:** long-running pull-based background work — no HTTP endpoint
+- **Functions:** short event handlers running on Cloud Run
+- Regional resource — one service per region; multi-region needs external load balancer/DNS
+- Managed TLS; custom domain mapping supported
+- **Revision:** immutable snapshot created on every image/config change
+- **Traffic split:** route % of traffic across revisions — gradual rollout, instant rollback
+- **Revision tags:** stable named URLs per revision — canary/blue-green testing
+- Autoscaling: 0 → max instances on request concurrency/CPU demand
+- Scale-to-zero = no idle cost, but possible cold-start latency
+- **Min instances > 0:** avoids cold starts, adds idle cost
+- **Max instances:** caps cost and protects downstream systems
+- **Concurrency:** requests handled per instance — higher = fewer instances, more CPU contention
+- Request-based billing: pay per request + CPU/memory used; CPU mainly during requests
+- Instance-based billing: pay for instance lifetime; CPU always allocated
+- Stateless and ephemeral: local filesystem lost on shutdown — store data externally
+- Handle `SIGTERM` to flush buffers/state before shutdown
+- Container contract: listen on `$PORT` (default 8080); respond to health checks
+- Triggers: HTTPS, Pub/Sub push, Eventarc, Scheduler, Cloud Tasks, Workflows
+- Auth: IAM `run.invoker` per service; `--allow-unauthenticated` = public
+- Service identity = service account per revision — least-privilege grants only
+- **Ingress `all`:** internet reachable
+- **Ingress `internal`:** VPC/internal sources only — most restrictive
+- **Ingress `internal-and-cloud-load-balancing`:** internal sources + load balancer only
+- Public service needing WAF: external LB + Cloud Armor + ingress restriction
+- Secrets via Secret Manager references — never plaintext env vars
+- Integrations: Cloud SQL, Memorystore, Firestore, Spanner, BigQuery, GCS, Pub/Sub
+- `.run.app` traffic bypasses VPC — use Direct VPC egress for private resources
+- Logs to Cloud Logging (stdout/stderr); metrics, traces, Error Reporting built in
+- Deploy via `gcloud`, Cloud Build, Cloud Deploy, or Terraform
+- Choose over GKE when: no Kubernetes control needed, bursty/variable traffic, scale-to-zero desired
+- Choose GKE instead when: custom K8s networking/operators, long-lived stateful pods, fine-grained control needed
+- Exam trap: session state on local disk — use external store, assume stateless instances
+
+## Cloud Deploy vs Cloud Build
+
+- **Cloud Build = CI:** executes build, test, packaging steps; produces artifacts
+- **Cloud Deploy = CD:** managed promotion of a release through ordered targets
+- Build output: container image pushed to Artifact Registry
+- Cloud Build config: `cloudbuild.yaml` — steps, each running in a Docker container
+- Step types: Google-provided, community, or custom builders
+- **Triggers:** push/PR/tag, Pub/Sub message, webhook, manual, schedule
+- Trigger filters: branch/tag regex, included/ignored file paths
+- **Substitutions:** built-in (`$PROJECT_ID`, `$COMMIT_SHA`, …) + user-defined `_VAR`
+- Default pool: Google-hosted workers, public internet access
+- **Private pools:** dedicated workers in your VPC — private GKE/resources, custom machine types
+- Builds are ephemeral: fresh VM per build, destroyed after
+- Pipeline secrets from Secret Manager; service accounts least-privilege, no user keys
+- **Provenance:** SLSA L3 attestations from Cloud Build; Binary Authorization gates deploys
+- Build steps can run unit/integration tests, static analysis, vulnerability scans
+- **Cloud Deploy pipeline:** named promotion sequence, e.g. dev → staging → prod
+- **Target:** a GKE cluster, Cloud Run service, attached cluster, or custom target
+- **Release:** rendered manifests + exact image references for one delivery
+- **Rollout:** one release deployed to one target
+- Requires `skaffold.yaml` — Cloud Deploy renders/deploys via Skaffold through Cloud Build
+- Same release image promoted unchanged through every target — build once, deploy many
+- Per-target profiles/parameters override manifests per environment
+- **Approvals:** `requireApproval` on a target gates promotion (e.g. prod); Pub/Sub notified
+- **Automation/rules:** auto-promote on success, scheduled promotion, deploy policies, auto-rollback
+- **Canary strategy:** phased traffic shift (GKE/Cloud Run) before full rollout
+- **Verification:** post-deploy custom test image checks the deployed app
+- **Analysis runs:** SLO/error/latency metrics checked during rollout — fail = halt/rollback
+- **Rollback:** new rollout of the last successful release with same parameters
+- Parallel deploys to multiple targets supported
+- Deploy notifications via Pub/Sub: render/deploy start, success, failure, approval events
+- Cloud Deploy is CI-agnostic: any CI can create a release — Cloud Build not mandatory
+- Exam cue — "build/test/package failed": Cloud Build; "promote/approve/rollback across envs": Cloud Deploy
+
+## Application Integration Service
+
+- **iPaaS:** serverless, fully managed, low/no-code integration platform
+- Audience: enterprise/integration developers and business analysts
+- Purpose: connect SaaS, third-party, GCP, and database systems; map and sync data
+- Visual drag-and-drop designer — little or no code
+- **Integration:** the designed flow/versioned artifact
+- **Trigger:** entry point starting an integration
+- Trigger types: API, Pub/Sub, Schedule, Scheduler, Webhook, Salesforce/connector events
+- Connector event triggers: e.g. Kafka, SAP, ServiceNow, Jira, Azure AD — event-driven starts
+- **Tasks:** individual steps inside an integration
+- Task types: connector, REST endpoint, JavaScript, email, approval, timer/suspend
+- Flow tasks: forks/joins, conditional edges, For Each loop, For Each parallel, While loop
+- **Data Mapping task:** visual schema-to-schema transformation between systems
+- **Connectors:** prebuilt (~90+) for SaaS/databases — Salesforce, ServiceNow, SAP, Oracle, MySQL, BigQuery, Spanner
+- Connector hides protocol/payload complexity; standard CRUD on entities
+- Marketplace and custom connectors extend coverage
+- **Auth profiles:** per-connector credentials; secrets held securely, referenced not embedded
+- Sub-integrations: call one integration from another (`Call Integration` task)
+- Human-in-flow: Approval task suspends execution until approved
+- **Error Catcher:** sub-integration triggered on failed executions — alert/retry/compensation
+- Versions: draft → tested → published; test executions inside designer
+- Built-in **test cases** for automated regression of integrations; import/export for CI/CD
+- API-triggered integrations expose an OpenAPI spec
+- Executions observable in Cloud Logging/Monitoring; failed executions can be replayed
+- Templates for common business flows; Gemini can generate integrations from prompts
+- Security: IAM roles, VPC Service Controls, CMEK, mask sensitive data in logs
+- **Vs Workflows:** App Integration = business systems, SaaS connectors, data mapping, low-code
+- **Vs Workflows:** Workflows = developer-written YAML/JSON orchestration of GCP APIs/pipelines
+- Both together: Workflows connector can execute and await an Application Integration
+- Exam trap: ETL/ELT pipelines — recommend Cloud Data Fusion, not Application Integration
+
+## Application Testing Strategies
+
+- Testing pyramid: many fast unit tests, fewer integration/E2E tests
+- Shift left: run tests in CI on every commit — failing test blocks build/deploy
+- **Unit tests:** isolated logic, dependencies mocked, fastest feedback
+- **Integration tests:** real service interactions — databases, Pub/Sub, APIs
+- **Emulators in CI:** Firestore, Pub/Sub, Datastore local emulators via `*_EMULATOR_HOST`
+- Emulator benefit: same client libraries, no prod data, no cloud cost, deterministic
+- **Testcontainers:** real containerized dependencies when emulator fidelity is insufficient
+- Exam cue — "test Firestore/Pub/Sub logic in CI without prod project": use emulators
+- Anti-pattern: dedicated prod-like project + service-account keys per test run
+- Never test against production data or production projects
+- Ephemeral staging: deploy revision + infra (Terraform) per release, destroy after tests
+- Staging should mirror production config/IAM as closely as feasible
+- Seed/synthetic data only; scrub any real PII; reset state between tests
+- **Smoke tests:** basic health/functional checks right after staging/canary deploy
+- **E2E tests:** full user journeys on staging — few, slower, kept stable
+- **Contract tests:** API/schema compatibility between producers and consumers
+- **Load/performance tests:** concurrency, autoscaling, timeouts, downstream quotas
+- Load-test before prod limits/scaling events; watch CPU, latency, error rate
+- **Security tests in pipeline:** SAST, dependency/container vulnerability scanning, IaC checks
+- Container structure tests verify image contents/config before deployment
+- Cloud Build: test steps before artifact push; failure stops the pipeline
+- Use short-lived/Workload Identity credentials in CI — never long-lived SA keys
+- **Cloud Deploy verification:** custom test image runs post-deploy health/functional checks
+- **Analysis runs:** SLO/latency/error budgets during canary — breach can trigger auto-rollback
+- Progressive delivery: canary/blue-green traffic ramp gated by metrics, not just timers
+- Application Integration testing: designer test runs + built-in test cases with sample payloads
+- Test the observability path too: logs, alerts, error reporting fire on failure
+- Quarantine flaky tests; retries mask bugs — fix determinism (time, ordering, shared state)
+- Manual exploratory testing complements automation — not a substitute for CI regression suites
+
+## Direct VPC Egress
+
+- Purpose: Cloud Run egress to VPC-internal resources without public internet
+- Reaches: GCE VMs, GKE/internal load balancers, Memorystore, Cloud SQL private IP, on-prem via VPN/Interconnect
+- **Recommended default** for Cloud Run → VPC traffic
+- No connector VM to provision, size, or maintain
+- **Cost:** network charges only; scales to zero — no idle connector compute cost
+- **Performance:** lower latency, higher throughput than a connector
+- **Network tags:** per service/revision for granular firewall rules
+- Shared VPC host networks supported
+- Works for services and jobs (and worker pools/instances)
+- **Egress setting `private-ranges-only`:** only VPC-internal destinations use the VPC path
+- **Egress setting `all`:** all traffic (incl. internet) routes via VPC — e.g. through Cloud NAT
+- Exam trap: Direct VPC egress is **outbound only**
+- Inbound VPC → Cloud Run needs internal load balancer + `internal-and-cloud-load-balancing` ingress
+- Connector does not solve inbound either — same load-balancer pattern required
+- Uses more IP addresses in most cases — reserve adequate subnet capacity
+- Scale-from-zero can be slower while VPC network interfaces are created
+- **Serverless VPC Access connector:** regional VM-backed connector in a subnet
+- Connector cost: compute (VMs) + network egress, charged even at zero service traffic
+- Connector tags shared by all services/jobs using it — coarser firewall granularity
+- Connector uses fewer IPs; may suit IP-constrained subnets
+- Connector scaling lag appears as latency during traffic surges
+- Both options GA; both support console/`gcloud`
+- Connector not available in every region; Direct VPC follows Cloud Run regions
+- Cloud NAT gives static outbound IPs when `all` traffic egresses via VPC
+- Exam cue — "no idle cost, least latency, per-service firewall rules": Direct VPC egress
+- Exam cue — "existing connector, tight IP budget": keep Serverless VPC Access connector
+- Firewalls still required: Direct VPC egress provides reachability, not allow rules
